@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}合戦を作成 - 合戦チャット{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 style="color: #d4af37; margin-bottom: 20px;">⚡ 新しい合戦を作成</h2>
+    
+    <form method="POST">
+        <div style="margin-bottom: 20px;">
+            <label style="color: #d4af37; font-weight: bold; display: block; margin-bottom: 5px;">
+                命題（○○合戦）
+            </label>
+            <input type="text" name="title" required placeholder="例: おでんにじゃがいも可否合戦" maxlength="100">
+            <p style="color: #999; font-size: 0.9em; margin-top: 5px;">
+                どんな議題で戦うか決めましょう
+            </p>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+            <div>
+                <label style="color: #ff6b6b; font-weight: bold; display: block; margin-bottom: 5px;">
+                    第一軍の名前
+                </label>
+                <input type="text" name="army1_name" required placeholder="例: じゃがいも賛成軍" maxlength="50">
+            </div>
+            
+            <div>
+                <label style="color: #6b8eff; font-weight: bold; display: block; margin-bottom: 5px;">
+                    第二軍の名前
+                </label>
+                <input type="text" name="army2_name" required placeholder="例: じゃがいも反対軍" maxlength="50">
+            </div>
+        </div>
+        
+        <div style="background: rgba(255, 255, 0, 0.1); border: 2px solid #d4af37; border-radius: 5px; padding: 15px; margin-bottom: 20px;">
+            <h3 style="color: #d4af37; margin-bottom: 10px;">⚠️ 神の役割</h3>
+            <ul style="color: #ccc; line-height: 1.8; margin-left: 20px;">
+                <li>合戦には参加できません</li>
+                <li>全てのチャットを閲覧できます</li>
+                <li>フェーズの進行を管理します</li>
+                <li>公平な審判として合戦を見守ります</li>
+            </ul>
+        </div>
+        
+        <div style="text-align: center;">
+            <button type="submit" class="btn" style="font-size: 1.2em; padding: 15px 40px;">
+                合戦を開始する
+            </button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary" style="margin-left: 10px; padding: 15px 40px;">
+                戻る
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

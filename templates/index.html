@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}合戦一覧 - 合戦チャット{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 style="color: #d4af37; margin-bottom: 20px;">🏯 現在開催中の合戦</h2>
+    
+    {% if battles %}
+        <div class="grid">
+            {% for battle in battles %}
+            <div class="card" style="background: rgba(139, 0, 0, 0.2);">
+                <h3>{{ battle.title }}</h3>
+                <p style="margin: 10px 0;">
+                    <span style="color: #ff6b6b;">{{ battle.army1_name }}</span> 
+                    VS 
+                    <span style="color: #6b8eff;">{{ battle.army2_name }}</span>
+                </p>
+                <p style="color: #ccc; font-size: 0.9em;">
+                    フェーズ: {{ battle.phase }}
+                </p>
+                <a href="{{ url_for('battle_room', battle_id=battle.id) }}" class="btn">参戦する</a>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p style="text-align: center; color: #999; padding: 40px;">
+            現在開催中の合戦はありません
+        </p>
+    {% endif %}
+</div>
+
+<div class="card" style="text-align: center;">
+    <h2 style="color: #d4af37; margin-bottom: 20px;">⚡ 新しい合戦を開始</h2>
+    <p style="color: #ccc; margin-bottom: 20px;">
+        あなたが神となり、新たな命題で合戦を開催できます
+    </p>
+    <a href="{{ url_for('create_battle') }}" class="btn btn-secondary" style="font-size: 1.2em; padding: 15px 30px;">
+        合戦を作成する
+    </a>
+</div>
+
+<div class="card">
+    <h2 style="color: #d4af37; margin-bottom: 20px;">📜 合戦のルール</h2>
+    <div style="line-height: 1.8;">
+        <h3 style="color: #ff6b6b; margin-top: 20px;">基本ルール</h3>
+        <ul style="margin-left: 20px; color: #ccc;">
+            <li>命題に対して二つの軍に分かれて議論を行います</li>
+            <li>冬の陣と夏の陣の二回に分けて戦います</li>
+            <li>各陣の前に20分の準備時間があります</li>
+            <li>一度軍に入ったら対抗軍に入ることはできません</li>
+        </ul>
+        
+        <h3 style="color: #ff6b6b; margin-top: 20px;">城システム</h3>
+        <ul style="margin-left: 20px; color: #ccc;">
+            <li>各軍は最大5つまで城を建てることができます</li>
+            <li>城では20レスまで議論できます</li>
+            <li>相手軍も城に攻め込むことができます</li>
+            <li>投票で60%以上獲得すれば城を陥落させられます</li>
+        </ul>
+        
+        <h3 style="color: #ff6b6b; margin-top: 20px;">ポイントシステム</h3>
+        <ul style="margin-left: 20px; color: #ccc;">
+            <li>各軍は開始時に100ポイントを持ちます</li>
+            <li>自軍の城が陥落すると10ポイント減点</li>
+            <li>相手の城を攻めて破壊できなかった場合は5ポイント減点</li>
+            <li>本戦場の投票で相手軍の得票率がそのまま減点になります</li>
+            <li>0ポイント以下になるとその時点で敗北確定</li>
+        </ul>
+        
+        <h3 style="color: #ff6b6b; margin-top: 20px;">役職</h3>
+        <ul style="margin-left: 20px; color: #ccc;">
+            <li><strong>神</strong>: 合戦の作成者。参戦はできないが全チャットを閲覧可能</li>
+            <li><strong>総大将</strong>: 投票で選出。本戦場での発言権と城の作成権を持つ</li>
+            <li><strong>副大将</strong>: 総大将が指名。各役職の指名権を持つ</li>
+            <li><strong>城大将</strong>: 副大将が指名。各城での発言権を持つ</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

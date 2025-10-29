@@ -1,0 +1,588 @@
+{% extends "base.html" %}
+
+{% block title %}{{ battle.title }} - 合戦チャット{% endblock %}
+
+{% block extra_css %}
+<style>
+    .army-info {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .army-card {
+        padding: 20px;
+        border-radius: 10px;
+        border: 3px solid;
+    }
+    
+    .army1 {
+        background: rgba(220, 20, 60, 0.2);
+        border-color: #ff6b6b;
+    }
+    
+    .army2 {
+        background: rgba(30, 144, 255, 0.2);
+        border-color: #6b8eff;
+    }
+    
+    .points {
+        font-size: 2em;
+        font-weight: bold;
+        text-align: center;
+        margin: 10px 0;
+    }
+    
+    .tabs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    
+    .tab {
+        padding: 10px 20px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 2px solid #555;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+    
+    .tab.active {
+        background: #d4af37;
+        border-color: #d4af37;
+        color: #000;
+    }
+    
+    .tab:hover {
+        background: rgba(212, 175, 55, 0.5);
+    }
+    
+    .tab-content {
+        display: none;
+    }
+    
+    .tab-content.active {
+        display: block;
+    }
+    
+    .castle-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 15px;
+        margin: 20px 0;
+    }
+    
+    .castle-item {
+        background: rgba(139, 69, 19, 0.3);
+        border: 2px solid #8b4513;
+        border-radius: 8px;
+        padding: 15px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+    
+    .castle-item:hover {
+        background: rgba(139, 69, 19, 0.5);
+        transform: scale(1.05);
+    }
+    
+    .castle-item.destroyed {
+        opacity: 0.5;
+        background: rgba(0, 0, 0, 0.5);
+        border-color: #555;
+    }
+    
+    .role-badge {
+        display: inline-block;
+        padding: 5px 10px;
+        background: #d4af37;
+        color: #000;
+        border-radius: 3px;
+        font-weight: bold;
+        font-size: 0.9em;
+        margin-left: 10px;
+    }
+    
+    .god-badge {
+        background: #ff00ff;
+        color: white;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="text-align: center; margin-bottom: 20px;">
+    <h2 style="color: #d4af37;">{{ battle.title }}</h2>
+    <p style="color: #999;">フェーズ: <span id="current-phase">{{ battle.phase }}</span></p>
+</div>
+
+<!-- 軍の情報 -->
+<div class="army-info">
+    {% for army in armies %}
+    <div class="army-card army{{ army.army_number }}">
+        <h3 style="text-align: center; margin-bottom: 10px;">
+            {% if army.army_number == 1 %}🔴{% else %}🔵{% endif %}
+            {{ army.name }}
+        </h3>
+        <div class="points" style="color: {% if army.army_number == 1 %}#ff6b6b{% else %}#6b8eff{% endif %};">
+            <span id="army{{ army.army_number }}-points">{{ army.points }}</span> pt
+        </div>
+        <div style="text-align: center;">
+            <p style="color: #ccc;">兵力: <span id="army{{ army.army_number }}-count">{{ army.users|length }}</span>名</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ユーザー状態 -->
+<div class="card">
+    {% if is_god %}
+        <div style="text-align: center; padding: 20px;">
+            <span class="role-badge god-badge">神</span>
+            <p style="color: #ff00ff; margin-top: 10px;">あなたは神として合戦を管理しています</p>
+        </div>
+    {% elif user %}
+        <div style="text-align: center; padding: 20px;">
+            <p style="font-size: 1.2em;">
+                <span style="color: #d4af37;">{{ user.nickname }}</span>
+                <span style="color: #999;">(ID: {{ user.id }})</span>
+                {% if user.role != 'soldier' %}
+                    <span class="role-badge">{{ user.role }}</span>
+                {% endif %}
+            </p>
+            <p style="color: #ccc; margin-top: 10px;">
+                所属: 
+                <span style="color: {% if user.army.army_number == 1 %}#ff6b6b{% else %}#6b8eff{% endif %};">
+                    {{ user.army.name }}
+                </span>
+            </p>
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 20px;">
+            <h3 style="color: #d4af37; margin-bottom: 20px;">⚔️ 軍に参加する</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 600px; margin: 0 auto;">
+                {% for army in armies %}
+                <div class="card army{{ army.army_number }}" style="padding: 20px;">
+                    <h4 style="margin-bottom: 15px;">{{ army.name }}</h4>
+                    <form onsubmit="joinArmy(event, {{ army.army_number }})">
+                        <input type="text" id="nickname-{{ army.army_number }}" placeholder="ニックネーム" required maxlength="20">
+                        <button type="submit" class="btn" style="width: 100%;">参戦する</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            <p style="color: #999; margin-top: 20px; font-size: 0.9em;">
+                ⚠️ 一度軍に入ると変更できません
+            </p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- タブ -->
+<div class="tabs">
+    {% if is_god %}
+        <div class="tab active" onclick="switchTab('god-control')">神の管理</div>
+    {% endif %}
+    
+    {% if user %}
+        <div class="tab {% if not is_god %}active{% endif %}" onclick="switchTab('army-chat')">軍チャット</div>
+        
+        {% if user.role == 'vice_general' or user.role in ['castle_general_1', 'castle_general_2', 'castle_general_3', 'castle_general_4', 'castle_general_5'] %}
+        <div class="tab" onclick="switchTab('vice-chat')">副大将チャット</div>
+        {% endif %}
+    {% endif %}
+    
+    <div class="tab {% if not user and not is_god %}active{% endif %}" onclick="switchTab('spectator-chat')">観戦者チャット</div>
+    <div class="tab" onclick="switchTab('main-battlefield')">本戦場</div>
+    <div class="tab" onclick="switchTab('castles')">城</div>
+    
+    {% if user and user.role == 'general' %}
+    <div class="tab" onclick="switchTab('create-castle')">城を建てる</div>
+    {% endif %}
+</div>
+
+<!-- 神の管理パネル -->
+{% if is_god %}
+<div id="god-control" class="tab-content active">
+    <div class="card">
+        <h3 style="color: #ff00ff; margin-bottom: 20px;">🌟 神の管理パネル</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <button class="btn" onclick="startPhase('winter_prep')">冬の陣準備</button>
+            <button class="btn" onclick="startPhase('winter_battle')">冬の陣開始</button>
+            <button class="btn" onclick="startPhase('summer_prep')">夏の陣準備</button>
+            <button class="btn" onclick="startPhase('summer_battle')">夏の陣開始</button>
+            <button class="btn btn-secondary" onclick="endBattle()">合戦終了</button>
+        </div>
+        
+        <div style="margin-top: 20px;">
+            <h4 style="color: #d4af37;">全軍チャット閲覧</h4>
+            <p style="color: #999; font-size: 0.9em;">神は全てのチャットを閲覧できます（書き込みは不可）</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 軍チャット -->
+{% if user %}
+<div id="army-chat" class="tab-content {% if not is_god %}active{% endif %}">
+    <div class="card">
+        <h3 style="color: #d4af37; margin-bottom: 10px;">{{ user.army.name }} チャット</h3>
+        <p style="color: #999; font-size: 0.9em; margin-bottom: 15px;">軍内での作戦会議や役職投票に使用</p>
+        
+        <div class="chat-container" id="army-chat-messages"></div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <textarea id="army-message-input" placeholder="メッセージを入力 (1000文字まで)" maxlength="1000" style="flex: 1; height: 60px; resize: vertical;"></textarea>
+            <button class="btn" onclick="sendMessage('army', {{ user.army_id }})" style="height: 60px;">送信</button>
+        </div>
+    </div>
+</div>
+
+<!-- 副大将チャット -->
+{% if user.role == 'vice_general' or user.role in ['castle_general_1', 'castle_general_2', 'castle_general_3', 'castle_general_4', 'castle_general_5'] %}
+<div id="vice-chat" class="tab-content">
+    <div class="card">
+        <h3 style="color: #d4af37; margin-bottom: 10px;">副大将・城大将チャット</h3>
+        <p style="color: #999; font-size: 0.9em; margin-bottom: 15px;">副大将と各城大将の連絡用</p>
+        
+        <div class="chat-container" id="vice-chat-messages"></div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <textarea id="vice-message-input" placeholder="メッセージを入力 (1000文字まで)" maxlength="1000" style="flex: 1; height: 60px; resize: vertical;"></textarea>
+            <button class="btn" onclick="sendMessage('vice_generals', {{ battle.id }})" style="height: 60px;">送信</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+<!-- 観戦者チャット -->
+<div id="spectator-chat" class="tab-content {% if not user and not is_god %}active{% endif %}">
+    <div class="card">
+        <h3 style="color: #d4af37; margin-bottom: 10px;">観戦者チャット</h3>
+        <p style="color: #999; font-size: 0.9em; margin-bottom: 15px;">軍に所属していない人のチャット</p>
+        
+        <div class="chat-container" id="spectator-chat-messages"></div>
+        
+        {% if not user and not is_god %}
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <textarea id="spectator-message-input" placeholder="メッセージを入力 (1000文字まで)" maxlength="1000" style="flex: 1; height: 60px; resize: vertical;"></textarea>
+            <button class="btn" onclick="sendMessage('spectators', {{ battle.id }})" style="height: 60px;">送信</button>
+        </div>
+        {% else %}
+        <p style="color: #999; text-align: center; margin-top: 10px;">閲覧のみ可能</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 本戦場 -->
+<div id="main-battlefield" class="tab-content">
+    <div class="card">
+        <h3 style="color: #d4af37; margin-bottom: 10px;">⚔️ 本戦場</h3>
+        <p style="color: #999; font-size: 0.9em; margin-bottom: 15px;">総大将のみが発言可能。各軍30レスまで。</p>
+        
+        <div class="chat-container" id="main-battlefield-messages"></div>
+        
+        {% if user and user.role == 'general' %}
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <textarea id="main-message-input" placeholder="メッセージを入力 (1000文字まで)" maxlength="1000" style="flex: 1; height: 60px; resize: vertical;"></textarea>
+            <button class="btn" onclick="sendMessage('main_battlefield', {{ battle.id }})" style="height: 60px;">送信</button>
+        </div>
+        <p style="color: #ff6b6b; font-size: 0.9em; margin-top: 5px;">
+            残りレス数: <span id="main-remaining-posts">30</span>
+        </p>
+        {% else %}
+        <p style="color: #999; text-align: center; margin-top: 10px;">総大将のみ発言可能</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 城 -->
+<div id="castles" class="tab-content">
+    <div class="card">
+        <h3 style="color: #d4af37; margin-bottom: 20px;">🏯 城一覧</h3>
+        
+        {% if castles %}
+        <div class="castle-list">
+            {% for castle in castles %}
+            <div class="castle-item {% if castle.is_destroyed %}destroyed{% endif %}" onclick="openCastle({{ castle.id }})">
+                <div style="font-size: 2em; margin-bottom: 10px;">
+                    {% if castle.is_destroyed %}💀{% else %}🏯{% endif %}
+                </div>
+                <h4 style="margin-bottom: 5px;">{{ castle.name }}</h4>
+                <p style="color: {% if castle.army.army_number == 1 %}#ff6b6b{% else %}#6b8eff{% endif %}; font-size: 0.9em;">
+                    {{ castle.army.name }}
+                </p>
+                {% if castle.is_destroyed %}
+                <p style="color: #ff6b6b; font-size: 0.8em; margin-top: 5px;">陥落</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="text-align: center; color: #999; padding: 40px;">
+            まだ城が建設されていません
+        </p>
+        {% endif %}
+    </div>
+    
+    <!-- 城の詳細モーダル -->
+    <div id="castle-modal" style="display: none;">
+        <div class="card">
+            <h3 style="color: #d4af37; margin-bottom: 10px;" id="castle-modal-title"></h3>
+            <button class="btn btn-secondary" onclick="closeCastle()" style="float: right; padding: 5px 15px;">閉じる</button>
+            <div style="clear: both;"></div>
+            
+            <div class="chat-container" id="castle-chat-messages" style="margin-top: 15px;"></div>
+            
+            <div id="castle-input-area"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 城を建てる -->
+{% if user and user.role == 'general' %}
+<div id="create-castle" class="tab-content">
+    <div class="card">
+        <h3 style="color: #d4af37; margin-bottom: 20px;">🏗️ 城を建設する</h3>
+        
+        <p style="color: #ccc; margin-bottom: 20px;">
+            軍の意見を代表する城を最大5つまで建設できます。<br>
+            城では特定の論点について20レスまで議論できます。
+        </p>
+        
+        <div style="max-width: 600px; margin: 0 auto;">
+            <label style="color: #d4af37; font-weight: bold; display: block; margin-bottom: 5px;">
+                城の名前（論点）
+            </label>
+            <input type="text" id="castle-name-input" placeholder="例: じゃがいもは煮崩れする城" maxlength="100">
+            
+            <label style="color: #d4af37; font-weight: bold; display: block; margin-bottom: 5px; margin-top: 15px;">
+                城番号 (1-5)
+            </label>
+            <select id="castle-number-input">
+                <option value="1">第一城</option>
+                <option value="2">第二城</option>
+                <option value="3">第三城</option>
+                <option value="4">第四城</option>
+                <option value="5">第五城</option>
+            </select>
+            
+            <button class="btn" onclick="createCastle()" style="width: 100%; margin-top: 20px; padding: 15px;">
+                城を建設する
+            </button>
+        </div>
+        
+        <div style="margin-top: 30px; background: rgba(255, 255, 0, 0.1); border: 2px solid #d4af37; border-radius: 5px; padding: 15px;">
+            <h4 style="color: #d4af37; margin-bottom: 10px;">💡 城建設のヒント</h4>
+            <ul style="color: #ccc; line-height: 1.8; margin-left: 20px;">
+                <li>軍チャットで話し合って論点を決めましょう</li>
+                <li>相手が反論しにくい強固な論点を選びましょう</li>
+                <li>副大将が各城の城大将を指名します</li>
+                <li>城が陥落すると10ポイント減点されます</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ダウンロードボタン -->
+<div class="card" style="text-align: center;">
+    <a href="{{ url_for('download_chat', battle_id=battle.id) }}" class="btn btn-secondary" download>
+        📥 チャットログをダウンロード
+    </a>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const socket = io();
+const battleId = {{ battle.id }};
+let currentCastleId = null;
+
+// 接続
+socket.on('connect', () => {
+    socket.emit('join_battle', { battle_id: battleId });
+});
+
+// タブ切り替え
+function switchTab(tabName) {
+    document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+    
+    event.target.classList.add('active');
+    document.getElementById(tabName).classList.add('active');
+}
+
+// 軍に参加
+function joinArmy(event, armyNum) {
+    event.preventDefault();
+    const nickname = document.getElementById(`nickname-${armyNum}`).value;
+    
+    fetch(`/join_army/{{ battle.id }}/${armyNum}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `nickname=${encodeURIComponent(nickname)}`
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error);
+        }
+    });
+}
+
+// メッセージ送信
+function sendMessage(roomType, roomId) {
+    let inputId;
+    if (roomType === 'army') inputId = 'army-message-input';
+    else if (roomType === 'spectators') inputId = 'spectator-message-input';
+    else if (roomType === 'vice_generals') inputId = 'vice-message-input';
+    else if (roomType === 'main_battlefield') inputId = 'main-message-input';
+    else if (roomType === 'castle') inputId = 'castle-message-input';
+    
+    const input = document.getElementById(inputId);
+    const content = input.value.trim();
+    
+    if (!content) return;
+    
+    socket.emit('send_message', {
+        battle_id: battleId,
+        room_type: roomType,
+        room_id: roomId,
+        content: content
+    });
+    
+    input.value = '';
+}
+
+// メッセージ受信
+socket.on('new_message', (data) => {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'message' + (data.is_god ? ' god' : '');
+    messageDiv.innerHTML = `
+        <div class="message-header">
+            ${data.sender}
+            <span class="timestamp">${data.timestamp}</span>
+        </div>
+        <div>${escapeHtml(data.content)}</div>
+    `;
+    
+    // 適切なチャットコンテナに追加
+    const containers = document.querySelectorAll('.chat-container');
+    containers.forEach(container => {
+        if (container.id.includes('messages')) {
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+    });
+});
+
+// フェーズ開始
+function startPhase(phase) {
+    socket.emit('start_phase', { battle_id: battleId, phase: phase });
+}
+
+// フェーズ変更
+socket.on('phase_changed', (data) => {
+    document.getElementById('current-phase').textContent = data.phase;
+    alert(`フェーズが ${data.phase} に変更されました！`);
+});
+
+// 城作成
+function createCastle() {
+    const name = document.getElementById('castle-name-input').value.trim();
+    const number = document.getElementById('castle-number-input').value;
+    
+    if (!name) {
+        alert('城の名前を入力してください');
+        return;
+    }
+    
+    socket.emit('create_castle', {
+        battle_id: battleId,
+        castle_name: name,
+        castle_number: number
+    });
+    
+    document.getElementById('castle-name-input').value = '';
+}
+
+// 城作成完了
+socket.on('castle_created', (data) => {
+    alert(`${data.name} を建設しました！`);
+    location.reload();
+});
+
+// 城を開く
+function openCastle(castleId) {
+    currentCastleId = castleId;
+    document.getElementById('castle-modal').style.display = 'block';
+    document.getElementById('castles').style.display = 'none';
+    
+    // 城の情報を取得して表示
+    fetch(`/api/castle/${castleId}`)
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('castle-modal-title').textContent = `🏯 ${data.name}`;
+            loadCastleMessages(castleId);
+        });
+}
+
+// 城を閉じる
+function closeCastle() {
+    document.getElementById('castle-modal').style.display = 'none';
+    document.getElementById('castles').style.display = 'block';
+    currentCastleId = null;
+}
+
+// 城のメッセージ読み込み
+function loadCastleMessages(castleId) {
+    // メッセージを読み込む処理
+    const container = document.getElementById('castle-chat-messages');
+    container.innerHTML = '<p style="color: #999; text-align: center;">読み込み中...</p>';
+}
+
+// エラー処理
+socket.on('error', (data) => {
+    alert('エラー: ' + data.message);
+});
+
+// HTML エスケープ
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// 合戦終了
+function endBattle() {
+    if (confirm('本当に合戦を終了しますか？')) {
+        socket.emit('end_battle', { battle_id: battleId });
+    }
+}
+
+// Enterキーで送信
+document.addEventListener('DOMContentLoaded', () => {
+    const textareas = document.querySelectorAll('textarea[id$="-input"]');
+    textareas.forEach(textarea => {
+        textarea.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                const roomType = textarea.id.split('-')[0];
+                if (roomType === 'army') sendMessage('army', {{ user.army_id if user else 0 }});
+                else if (roomType === 'spectator') sendMessage('spectators', {{ battle.id }});
+                else if (roomType === 'vice') sendMessage('vice_generals', {{ battle.id }});
+                else if (roomType === 'main') sendMessage('main_battlefield', {{ battle.id }});
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
